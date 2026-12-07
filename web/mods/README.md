@@ -15,10 +15,16 @@ export default {
   status: "experimental",     // "test" | "experimental" | "beta" | "stable"
   category: "Keyboard",
   author: "you",
-  summary: "One sentence on what it does.",
-  howTo: ["Step one.", "Step two."],   // shown under "How to use"
-  notes: "Limits, side effects.",
-  tested: ["What was tested on hardware, and when."],  // empty = shows "Not yet tested on hardware"
+  summary: "One or two sentences on what it does (shown on the card).",
+  art: `<svg viewBox="0 0 200 110" ...>`,  // card drawing: line art, stroke="currentColor", accents var(--accent) / var(--blue)
+  source: "https://github.com/...",     // "source ↗" link
+  discussion: 3,                       // GitHub issue (label "mod") whose ❤️ reactions are the public love count
+  tested: ["What was tested on hardware, and when."],  // empty = "Not yet tested on hardware"
+  manual: [                            // the "manual" dialog; each section has text, steps or a table
+    { title: "What it does", text: ["Paragraph.", "Paragraph."] },
+    { title: "Playing", steps: ["Step one.", "Step two."] },
+    { title: "Keys", table: { head: ["key", "does"], rows: [["F", "major"]] } },
+  ],
   conflicts: ["other-mod-id"],         // optional
   requires: ["other-mod-id"],          // optional
   firmware: {
@@ -32,7 +38,7 @@ export default {
 };
 ```
 
-Then add it to `index.js`.
+Then add it to `index.js`, and open an issue titled `Mod: <name>` with the label `mod` for its love count and feedback.
 
 ## Rules the loader enforces
 

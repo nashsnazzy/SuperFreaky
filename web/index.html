@@ -3,216 +3,502 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SuperFreaky · MiniFreak mod loader</title>
+<title>SuperFreaky · mods for your MiniFreak</title>
 <meta name="description" content="Choose mods for your Arturia MiniFreak, apply them to your own firmware and flash it from the browser over WebUSB. Nothing is uploaded or hosted.">
+<script>
+  // Theme before first paint: saved choice, else the system's.
+  document.documentElement.dataset.theme = localStorage.getItem("sf-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
 <style>
   :root {
-    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #e2e0d8;
-    --accent: #d2491f; --accent-ink: #ffffff; --ok: #2f7d4f; --warn: #b26b00; --bad: #b3261e;
-    --bar: #ecebe5; --code: #f0efe9;
+    color-scheme: light;
+    --paper: #ebeae5; --panel: #f4f3ef; --card: #f9f8f5; --ink: #141413; --ink2: #3a3936; --mid: #6e6d67;
+    --soft: #a7a6a0; --line: #cfcec8; --accent: #e5531c; --blue: #3b6a9a; --ok: #2f7d4f; --warn: #a86500;
+    --bad: #c0281c; --on-accent: #ffffff; --code: #e6e5df;
+    --dw-body: #fbfaf7; --dw-key: #ffffff; --dw-keydark: #1a1a19; --dw-screen: #0d0d0e; --dw-strip: #e4e3de;
+    --sans: "Helvetica Neue", "Segoe UI Variable Text", "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #141413; --panel: #1d1d1b; --ink: #ecebe5; --muted: #9b9a93; --line: #34332f;
-      --accent: #ef6a3d; --accent-ink: #141413; --ok: #5cbf86; --warn: #e2a33b; --bad: #ef6b63;
-      --bar: #2a2926; --code: #262522;
-    }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #121311; --panel: #191a17; --card: #1c1d1a; --ink: #ecebe5; --ink2: #c9c8c1; --mid: #9a9992;
+    --soft: #64635d; --line: #353530; --accent: #ff7240; --blue: #7aa8d6; --ok: #6cc28c; --warn: #e2a33b;
+    --bad: #ff6b5e; --on-accent: #121311; --code: #23241f;
+    --dw-body: #1b1c19; --dw-key: #262723; --dw-keydark: #0b0b0a; --dw-screen: #050506; --dw-strip: #2c2d29;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header, main, footer { max-width: 780px; margin: 0 auto; padding: 0 16px; }
-  header { padding-top: 32px; }
-  header .brand { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 10px; }
-  header p { color: var(--muted); margin: 0 0 14px; }
-  nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; margin-bottom: 8px; }
-  nav a { color: var(--ink); }
-  a { color: var(--accent); }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 18px 0; }
-  section.off { opacity: .45; pointer-events: none; }
-  h2 { font-size: 18px; margin: 0 0 4px; display: flex; gap: 10px; align-items: baseline; }
-  h2 .n { color: var(--accent); font-variant-numeric: tabular-nums; }
-  .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
-  .banner { border-radius: 10px; padding: 12px 14px; margin: 14px 0; font-size: 14px; border: 1px solid var(--line); }
-  .banner.bad { border-color: var(--bad); color: var(--bad); }
-  .banner.warn { border-color: var(--warn); }
-  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center; cursor: pointer; }
-  .drop.hover { border-color: var(--accent); }
-  .drop input { display: none; }
-  button { font: inherit; border-radius: 8px; padding: 9px 16px; border: 1px solid var(--line);
-    background: var(--panel); color: var(--ink); cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
-  td, th { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; }
-  td.num { font-variant-numeric: tabular-nums; text-align: right; }
-  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .muted { color: var(--muted); }
-  .mod { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); }
-  .mod:last-child { border-bottom: 0; }
-  .mod h3 { font-size: 16px; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .mod p { margin: 4px 0 0; font-size: 14px; }
-  .mod .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .mod details { margin-top: 6px; font-size: 14px; }
-  .mod details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
-  .mod details ol { margin: 6px 0; }
-  .mod.unfit h3, .mod.unfit > div > p { opacity: .55; }
-  .badge { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; border-radius: 999px;
-    padding: 1px 8px; border: 1px solid var(--line); color: var(--muted); }
-  .badge.experimental, .badge.beta { border-color: var(--warn); color: var(--warn); }
-  .badge.stable { border-color: var(--ok); color: var(--ok); }
-  .switch { position: relative; flex: none; width: 42px; height: 24px; margin-top: 1px; }
-  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
-  .switch span { position: absolute; inset: 0; background: var(--bar); border: 1px solid var(--line); border-radius: 999px; transition: background .15s; }
-  .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
-    background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
-  .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
-  .switch input:checked + span::after { transform: translateX(18px); }
-  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .switch input:disabled { cursor: not-allowed; } .switch input:disabled + span { opacity: .45; }
-  #selection { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; font-size: 14px; }
-  .status { font-size: 15px; }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
-  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
-  .bar { height: 10px; background: var(--bar); border-radius: 6px; overflow: hidden; margin: 6px 0 2px; }
-  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .pline { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .finding { border-left: 3px solid var(--line); padding: 6px 10px; margin: 8px 0; font-size: 14px; }
-  .finding span { display: block; color: var(--muted); margin-top: 2px; }
+  html { background: var(--paper); }
+  body { margin: 0; color: var(--ink); font: 15px/1.5 var(--sans); }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+  /* top bar */
+  .top { display: flex; align-items: center; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 18px; letter-spacing: -.01em; }
+  .logo svg { width: 40px; height: 20px; }
+  .tag { color: var(--mid); font-size: 13px; }
+  .top nav { margin-left: auto; display: flex; gap: 22px; align-items: center; font-size: 14px; flex-wrap: wrap; }
+  .top nav a { text-decoration: none; }
+  .top nav a:hover { text-decoration: underline; }
+  .theme { display: flex; gap: 2px; padding-left: 16px; border-left: 1px solid var(--line); }
+  .theme button { background: none; border: 0; padding: 0 4px; color: var(--mid); font-size: 13px; }
+  .theme button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+  /* sections */
+  section.big { padding: 34px 0 40px; border-bottom: 1px solid var(--line); }
+  .shead { display: flex; align-items: baseline; gap: 16px; margin-bottom: 26px; flex-wrap: wrap; }
+  .shead .n { font-size: 12px; color: var(--mid); font-variant-numeric: tabular-nums; }
+  .shead h2 { font-weight: 300; font-size: 46px; letter-spacing: -.02em; line-height: 1; margin: 0; }
+  .shead .right { margin-left: auto; color: var(--mid); font-size: 13px; display: flex; gap: 14px; align-items: center; }
+  h3.light { font-weight: 300; font-size: 30px; letter-spacing: -.01em; line-height: 1.15; margin: 0 0 12px; }
+
+  /* section 1: device */
+  .device { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 44px; align-items: start; }
+  [data-hl] .hlpart { transition: stroke .2s; }
+  [data-hl].hl .hlpart { stroke: var(--accent); stroke-width: 2.4; }
+  [data-hl] .hlbadge { opacity: .28; transition: opacity .2s; }
+  [data-hl].hl .hlbadge { opacity: 1; }
+  .drawing svg { width: 100%; height: auto; display: block; color: var(--ink); }
+  .hints { margin-top: 14px; display: grid; gap: 8px; font-size: 13px; color: var(--ink2); }
+  .hints div { display: flex; gap: 10px; align-items: flex-start; }
+  .badge-n { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
+    font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mid); }
+  .status i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--mid); }
+  .status.normal i { background: var(--warn); border-color: var(--warn); }
+  .status.boot i { background: var(--ok); border-color: var(--ok); }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .btn { border-radius: 999px; padding: 11px 22px; border: 1.5px solid var(--ink); background: transparent; font-weight: 500; }
+  .btn.solid { background: var(--ink); color: var(--paper); }
+  .btn.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.small { padding: 5px 14px; font-size: 13px; border-width: 1px; }
+  .linkbtn { background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; color: var(--mid); font-size: 13px; }
+  .finding { border-left: 2px solid var(--line); padding: 4px 0 4px 12px; margin: 12px 0; font-size: 14px; }
+  .finding span { display: block; color: var(--mid); margin-top: 2px; }
   .finding.ok { border-color: var(--ok); } .finding.warn { border-color: var(--warn); } .finding.bad { border-color: var(--bad); }
   .finding.bad strong { color: var(--bad); }
-  pre#usbReport { background: var(--code); border-radius: 8px; padding: 10px; font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
-  pre#log { background: var(--code); border-radius: 8px; padding: 10px; font-size: 12px; max-height: 180px;
-    overflow: auto; white-space: pre-wrap; margin: 12px 0 0; }
-  ol, ul { padding-left: 20px; } li { margin: 4px 0; }
-  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 90%; }
-  footer { color: var(--muted); font-size: 13px; padding-bottom: 40px; }
+  details.report { margin-top: 10px; font-size: 13px; }
+  details.report summary { cursor: pointer; color: var(--mid); }
+  pre { background: var(--code); border-radius: 6px; padding: 10px 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; margin: 8px 0 0; }
+  pre#log { max-height: 200px; overflow: auto; }
+  #browserBanner { margin-top: 16px; }
+
+  /* section 2: mods */
+  .filters { display: flex; gap: 6px 22px; flex-wrap: wrap; align-items: baseline; margin-bottom: 18px; font-size: 14px; }
+  .filters button { background: none; border: 0; padding: 2px 0; color: var(--ink2); }
+  .filters button sup { font-size: 9px; color: var(--mid); margin-left: 2px; }
+  .filters button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+  .filters input { margin-left: auto; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 4px 0; font: inherit; font-size: 13px; color: var(--ink); width: 180px; }
+  .filters input:focus { outline: none; border-color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); border-top: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink); }
+  .card { border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); background: var(--card); padding: 16px 18px 16px;
+    display: flex; flex-direction: column; min-height: 400px; }
+  .card.added { background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+  .card .ctop { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--mid); text-transform: lowercase; }
+  .card .art { height: 130px; display: flex; align-items: center; justify-content: center; margin: 12px 0 16px; color: var(--ink); }
+  .card .art svg { height: 100%; max-width: 100%; }
+  .card h3 { font-weight: 400; font-size: 26px; letter-spacing: -.01em; line-height: 1.1; margin: 0 0 8px; }
+  .card .wt { font: 11px var(--mono); color: var(--mid); margin: -4px 0 8px; }
+  .card.make { justify-content: center; text-decoration: none; color: var(--mid); min-height: 0; }
+  .card.make:hover { color: var(--ink); }
+  .card.make h3 { color: inherit; }
+  .card h3 small { font: 10px var(--mono); color: var(--mid); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; vertical-align: middle; margin-left: 4px; letter-spacing: 0; }
+  .card p.desc { margin: 0 0 12px; color: var(--ink2); font-size: 14px; }
+  .card .meta { display: flex; align-items: center; gap: 10px; font: 11px var(--mono); color: var(--mid); flex-wrap: wrap; }
+  .card .meta .gap { flex: 1; }
+  .card .meta .st-experimental, .card .meta .st-beta { color: var(--warn); }
+  .card .meta .st-stable { color: var(--ok); }
+  .pill { font: 11px var(--mono); border: 1px solid var(--ink); border-radius: 999px; padding: 3px 11px; background: none; }
+  .pill:hover { background: var(--ink); color: var(--paper); }
+  .card .meta a { text-underline-offset: 3px; color: var(--ink); }
+  .card .fit { font: 11px var(--mono); margin: 10px 0 0; }
+  .card .fit.no { color: var(--bad); } .card .fit.yes { color: var(--ok); }
+  .card .cfoot { margin-top: auto; padding-top: 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .card .cfoot .by { color: var(--ink2); margin-right: auto; }
+  .heart { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--ink); border-radius: 999px; padding: 5px 13px; background: none; font-size: 13px; }
+  .heart svg { width: 15px; height: 15px; }
+  .heart[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .heart[aria-pressed="true"] path { fill: var(--accent); }
+  .add { border-radius: 999px; padding: 5px 15px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; }
+  .add[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .empty { padding: 40px; color: var(--mid); grid-column: 1 / -1; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+  .note { color: var(--mid); font-size: 13px; margin-top: 14px; }
+
+  /* section 3: build & flash */
+  .flash { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; }
+  .drop { display: block; border: 1.5px dashed var(--soft); border-radius: 6px; padding: 26px; text-align: center; cursor: pointer; }
+  .drop.hover { border-color: var(--accent); }
+  .drop input { display: none; }
+  .drop strong { font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+  td, th { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--mid); font-weight: 400; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .muted { color: var(--mid); }
+  ul.build { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+  ul.build li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  ul.build li span { flex: 1; }
+  ul.build li small { font: 11px var(--mono); color: var(--mid); }
+  ul.build button { background: none; border: 0; color: var(--mid); font-size: 18px; line-height: 1; padding: 0 4px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 6px 0 2px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .pline { display: flex; justify-content: space-between; font: 12px var(--mono); color: var(--mid); }
+
+  /* recovery */
+  .notes { columns: 2 320px; column-gap: 44px; font-size: 14px; color: var(--ink2); }
+  .notes p { break-inside: avoid; margin: 0 0 14px; }
+  code { font: 12px var(--mono); background: var(--code); padding: 1px 5px; border-radius: 3px; }
+  footer { color: var(--mid); font-size: 12px; padding: 26px 0 50px; }
+
+  /* manual */
+  dialog#manual { border: 1.5px solid var(--ink); background: var(--panel); color: var(--ink); padding: 0; width: min(760px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px); border-radius: 4px; }
+  dialog#manual::backdrop { background: rgba(10, 10, 9, .55); }
+  .mhead { display: grid; grid-template-columns: 150px 1fr auto; gap: 22px; align-items: center; padding: 22px 26px; border-bottom: 1px solid var(--line); }
+  .mhead .art { color: var(--ink); } .mhead .art svg { width: 100%; height: auto; }
+  .mhead h2 { font-weight: 300; font-size: 34px; margin: 0; line-height: 1.1; }
+  .mhead .sub { font: 11px var(--mono); color: var(--mid); margin-top: 6px; }
+  .mhead .close { align-self: start; background: none; border: 0; font-size: 26px; line-height: 1; color: var(--mid); }
+  .mbody { padding: 6px 26px 24px; }
+  .mbody h4 { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--mid); margin: 22px 0 8px; font-weight: 400; }
+  .mbody p { margin: 0 0 10px; }
+  .mbody ol { margin: 0; padding-left: 20px; } .mbody li { margin: 4px 0; }
+  .mfoot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 16px 26px; border-top: 1px solid var(--line); font-size: 13px; }
+  .mfoot .gap { flex: 1; }
+
+  @media (max-width: 860px) {
+    .device, .flash { grid-template-columns: 1fr; gap: 28px; }
+    .shead h2 { font-size: 38px; }
+    .mhead { grid-template-columns: 90px 1fr auto; }
+    .top nav { margin-left: 0; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">SuperFreaky</div>
-  <h1>Mod loader for the MiniFreak</h1>
-  <p>Pick the mods you want, load the MiniFreak firmware you downloaded from Arturia, and flash the result over USB.
-    Everything runs in this page: your firmware is never uploaded, and this site hosts none. Unofficial and at your own
-    risk; not affiliated with Arturia.</p>
-  <nav><a href="#sec-mods">mods</a><a href="#sec-firmware">firmware</a><a href="#sec-flash">flash</a><a href="#sec-help">recovery</a>
-    <a href="https://github.com/nashsnazzy/SuperFreaky" target="_blank" rel="noopener">source ↗</a></nav>
-  <div id="browserBanner" class="banner bad" hidden></div>
-</header>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#sec-device" aria-label="SuperFreaky">
+      <svg viewBox="0 0 40 20" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 10 Q7 1 12 10 T22 10" stroke="var(--accent)"/><path d="M22 10 L26 3 L26 17 L30 3 L30 17 L34 10 H38" stroke="currentColor"/>
+      </svg>superfreaky</a>
+    <span class="tag">mods for the Arturia MiniFreak · unofficial</span>
+    <nav>
+      <a href="#sec-device">your MiniFreak</a><a href="#sec-mods">mods</a><a href="#sec-flash">build &amp; flash</a>
+      <a href="https://github.com/nashsnazzy/SuperFreaky" target="_blank" rel="noopener">source ↗</a>
+      <span class="theme" role="group" aria-label="colour theme"><button type="button" data-theme="light">light</button>/<button type="button" data-theme="dark">dark</button></span>
+    </nav>
+  </header>
 
-<main>
-  <section id="sec-mods">
-    <h2><span class="n">1</span> Choose mods</h2>
-    <p class="sub">Each mod states which firmware it was made for, and checks every byte it changes before changing it.
-      Choose none to flash the unmodified firmware (for example to go back to stock).</p>
-    <div id="modList"></div>
-    <div id="selection"></div>
-  </section>
-
-  <section id="sec-firmware">
-    <h2><span class="n">2</span> Your firmware</h2>
-    <p class="sub">The <code>minifreak__X_Y_Z.zip</code> package from Arturia (MiniFreak V saves it in your Downloads folder),
-      or the same files zipped again.</p>
-    <label class="drop" id="drop">
-      <input type="file" id="fileInput" accept=".zip,.mnf,application/zip">
-      <strong>Choose firmware .zip</strong> <span class="muted">or drop it here</span>
-    </label>
-    <div id="pkgInfo"></div>
-    <div class="row"><button id="saveZip" disabled>Download modded .zip</button><span id="saveNote" class="muted"></span></div>
-  </section>
-
-  <section id="sec-flash">
-    <h2><span class="n">3</span> Connect and flash</h2>
-    <p class="sub">Use Chrome or Edge on a desktop computer. Quit <strong>MiniFreak V</strong> and <strong>Arturia Software
-      Center</strong> first, because they hold the USB connection.</p>
-    <div class="status"><span class="dot" id="devDot"></span><span id="devText">No MiniFreak connected</span></div>
-    <div class="row">
-      <button id="connectBtn">Connect MiniFreak</button>
-      <button id="bootBtn" hidden>Reboot into bootloader</button>
-      <button id="flashBtn" class="primary" disabled>Flash</button>
-      <button id="checkBtn">Check USB access</button>
+  <!-- 1 ─────────────────────────────── device -->
+  <section class="big" id="sec-device">
+    <div class="shead"><span class="n">1</span><h2>your MiniFreak</h2>
+      <span class="right"><span class="status" id="devStatus"><i></i><span id="devStatusText">not connected</span></span></span></div>
+    <div class="device">
+      <div>
+        <div class="drawing"><svg viewBox="0 0 760 296" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Drawing of a MiniFreak"><g data-hl="usb"><path class="hlpart" d="M671 20 C671 8 690 6 700 0" stroke-width="3"/><rect class="hlpart" x="662" y="18" width="18" height="9" rx="2" fill="var(--dw-key)"/><g class="hlbadge"><circle cx="648" cy="12" r="8" fill="var(--accent)" stroke="none"/><text x="648" y="15.5" text-anchor="middle" font-size="10" font-weight="700" fill="var(--on-accent)" stroke="none" font-family="var(--sans)">1</text></g></g><rect x="8" y="26" width="744" height="262" rx="12" fill="var(--dw-body)" stroke-width="2"/><path d="M20 168H740" stroke-dasharray="1 5" stroke="var(--soft)"/><circle cx="42" cy="66" r="13" fill="var(--dw-key)"/><path d="M42 66L45.4 56.6"/><circle cx="96" cy="66" r="11" fill="var(--dw-key)"/><path d="M96 66L89.1 62.0"/><text x="42" y="44" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">vol</text><text x="96" y="44" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">glide</text><g data-hl="boot"><rect class="hlpart" x="22" y="112" width="36" height="16" rx="3" fill="var(--dw-key)"/><rect class="hlpart" x="68" y="112" width="30" height="16" rx="3" fill="var(--dw-key)"/><g class="hlbadge"><circle cx="60" cy="98" r="8" fill="var(--accent)" stroke="none"/><text x="60" y="101.5" text-anchor="middle" font-size="10" font-weight="700" fill="var(--on-accent)" stroke="none" font-family="var(--sans)">2</text></g></g><rect x="104" y="112" width="30" height="16" rx="3" fill="var(--dw-key)"/><text x="40" y="142" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">shift</text><text x="83" y="142" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">oct−</text><text x="119" y="142" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">oct+</text><rect x="38" y="184" width="22" height="90" rx="5" fill="var(--dw-strip)"/><rect x="86" y="184" width="22" height="90" rx="5" fill="var(--dw-strip)"/><text x="150" y="44" text-anchor="start" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">osc 1</text><text x="150" y="100" text-anchor="start" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">osc 2</text><circle cx="164" cy="66" r="11" fill="var(--dw-key)"/><path d="M164 66L156.4 63.5"/><circle cx="200" cy="66" r="11" fill="var(--dw-key)"/><path d="M200 66L200.0 58.0"/><circle cx="236" cy="66" r="11" fill="var(--dw-key)"/><path d="M236 66L243.6 63.5"/><circle cx="164" cy="122" r="11" fill="var(--dw-key)"/><path d="M164 122L171.6 119.5"/><circle cx="200" cy="122" r="11" fill="var(--dw-key)"/><path d="M200 122L200.0 114.0"/><circle cx="236" cy="122" r="11" fill="var(--dw-key)"/><path d="M236 122L228.4 119.5"/><rect x="296" y="42" width="168" height="62" rx="4" fill="var(--dw-screen)"/><text id="mfScreen" x="380" y="70" text-anchor="middle" font-family="var(--mono)" font-size="12" fill="#ecebe5" stroke="none"><tspan x="380">not</tspan><tspan x="380" dy="15">connected</tspan></text><rect x="304" y="116" width="32" height="12" rx="2" fill="var(--dw-key)"/><rect x="344" y="116" width="32" height="12" rx="2" fill="var(--dw-key)"/><rect x="384" y="116" width="32" height="12" rx="2" fill="var(--dw-key)"/><rect x="424" y="116" width="32" height="12" rx="2" fill="var(--dw-key)"/><circle cx="380" cy="146" r="9" fill="var(--dw-key)"/><path d="M380 146L380.0 140.0"/><text x="492" y="44" text-anchor="start" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">filter</text><circle cx="510" cy="84" r="22" fill="var(--dw-key)"/><path d="M510 84L500.5 67.5"/><circle cx="554" cy="62" r="10" fill="var(--dw-key)"/><path d="M554 62L558.5 56.6"/><circle cx="554" cy="106" r="10" fill="var(--dw-key)"/><path d="M554 106L547.4 103.6"/><text x="590" y="44" text-anchor="start" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">env · lfo</text><circle cx="600" cy="66" r="10" fill="var(--dw-key)"/><path d="M600 66L600.7 59.0"/><circle cx="600" cy="104" r="10" fill="var(--dw-key)"/><path d="M600 104L604.9 99.0"/><circle cx="632" cy="66" r="10" fill="var(--dw-key)"/><path d="M632 66L636.3 60.5"/><circle cx="632" cy="104" r="10" fill="var(--dw-key)"/><path d="M632 104L627.1 99.0"/><text x="668" y="44" text-anchor="start" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">matrix</text><circle cx="676" cy="62" r="3" fill="var(--accent)" stroke-width="1.2"/><circle cx="676" cy="76" r="3" fill="none" stroke-width="1.2"/><circle cx="676" cy="90" r="3" fill="none" stroke-width="1.2"/><circle cx="676" cy="104" r="3" fill="none" stroke-width="1.2"/><circle cx="690" cy="62" r="3" fill="none" stroke-width="1.2"/><circle cx="690" cy="76" r="3" fill="none" stroke-width="1.2"/><circle cx="690" cy="90" r="3" fill="var(--accent)" stroke-width="1.2"/><circle cx="690" cy="104" r="3" fill="none" stroke-width="1.2"/><circle cx="704" cy="62" r="3" fill="none" stroke-width="1.2"/><circle cx="704" cy="76" r="3" fill="var(--accent)" stroke-width="1.2"/><circle cx="704" cy="90" r="3" fill="none" stroke-width="1.2"/><circle cx="704" cy="104" r="3" fill="none" stroke-width="1.2"/><circle cx="718" cy="62" r="3" fill="none" stroke-width="1.2"/><circle cx="718" cy="76" r="3" fill="none" stroke-width="1.2"/><circle cx="718" cy="90" r="3" fill="none" stroke-width="1.2"/><circle cx="718" cy="104" r="3" fill="var(--accent)" stroke-width="1.2"/><circle cx="732" cy="62" r="3" fill="var(--accent)" stroke-width="1.2"/><circle cx="732" cy="76" r="3" fill="none" stroke-width="1.2"/><circle cx="732" cy="90" r="3" fill="none" stroke-width="1.2"/><circle cx="732" cy="104" r="3" fill="none" stroke-width="1.2"/><text x="492" y="136" text-anchor="start" font-family="var(--mono)" font-size="9" fill="var(--mid)" stroke="none">arp · seq</text><rect x="492" y="144" width="26" height="10" rx="2" fill="var(--dw-key)"/><rect x="527" y="144" width="26" height="10" rx="2" fill="var(--dw-key)"/><rect x="562" y="144" width="26" height="10" rx="2" fill="var(--dw-key)"/><rect x="597" y="144" width="26" height="10" rx="2" fill="var(--dw-key)"/><rect x="632" y="144" width="26" height="10" rx="2" fill="var(--dw-key)"/><rect x="667" y="144" width="26" height="10" rx="2" fill="var(--dw-key)"/><rect x="702" y="144" width="26" height="10" rx="2" fill="var(--dw-key)"/><rect x="150" y="178" width="590" height="102" fill="var(--dw-key)"/><path d="M176.8 178V280"/><path d="M203.6 178V280"/><path d="M230.5 178V280"/><path d="M257.3 178V280"/><path d="M284.1 178V280"/><path d="M310.9 178V280"/><path d="M337.7 178V280"/><path d="M364.5 178V280"/><path d="M391.4 178V280"/><path d="M418.2 178V280"/><path d="M445.0 178V280"/><path d="M471.8 178V280"/><path d="M498.6 178V280"/><path d="M525.5 178V280"/><path d="M552.3 178V280"/><path d="M579.1 178V280"/><path d="M605.9 178V280"/><path d="M632.7 178V280"/><path d="M659.5 178V280"/><path d="M686.4 178V280"/><path d="M713.2 178V280"/><rect x="168.8" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="195.6" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="249.3" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="276.1" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="302.9" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="356.5" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="383.4" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="437.0" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="463.8" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="490.6" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="544.3" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="571.1" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="624.7" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="651.5" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/><rect x="678.4" y="178" width="16" height="60" rx="1.5" fill="var(--dw-keydark)"/></svg></div>
+        <div class="hints">
+          <div><span class="badge-n">1</span><span>Connect the MiniFreak's <strong>USB</strong> port on the back to this computer, with a cable that carries
+            data, not just power. Plug straight in, not through a hub.</span></div>
+          <div><span class="badge-n">2</span><span>Recovery: hold <strong>Shift + Oct−</strong> while switching the MiniFreak on to start its bootloader,
+            even if the firmware won't start.</span></div>
+        </div>
+      </div>
+      <div>
+        <h3 class="light" id="devTitle">plug in your MiniFreak</h3>
+        <p id="devText">Switch it on, connect it, and hit connect. Use Chrome or Edge on a desktop computer, and quit
+          <strong>MiniFreak V</strong> and <strong>Arturia Software Center</strong> first: they hold the USB connection.</p>
+        <div class="btns">
+          <button class="btn solid" id="connectBtn" type="button">connect</button>
+          <button class="btn accent" id="bootBtn" type="button" hidden>reboot into bootloader</button>
+          <button class="btn" id="checkBtn" type="button">check USB access</button>
+        </div>
+        <div id="browserBanner" class="finding bad" hidden></div>
+        <div id="usbFindings"></div>
+        <details class="report" id="usbReportWrap" hidden><summary>USB report · <button id="copyReport" class="linkbtn" type="button">copy</button></summary>
+          <pre id="usbReport"></pre></details>
+      </div>
     </div>
-    <p id="flashHint" class="muted" hidden>Load your firmware in step 2 to enable Flash.</p>
-    <div id="usbFindings"></div>
-    <details id="usbReportWrap" hidden><summary>USB report <button id="copyReport" type="button">Copy</button></summary>
-      <pre id="usbReport"></pre></details>
-    <div id="progress" hidden>
-      <div class="pline" style="margin-top:16px"><span id="imgLabel">—</span><span id="imgPct"></span></div>
-      <div class="bar"><div id="imgBar"></div></div>
-      <div class="pline"><span>Total</span><span id="totPct"></span></div>
-      <div class="bar"><div id="totBar"></div></div>
+  </section>
+
+  <!-- 2 ─────────────────────────────── mods -->
+  <section class="big" id="sec-mods">
+    <div class="shead"><span class="n">2</span><h2>mods</h2>
+      <span class="right"><span>new features for your MiniFreak</span><span id="modCount"></span></span></div>
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="grid"></div>
+    <p class="note">A mod changes your MiniFreak's firmware. Each one checks every byte it changes and only applies to the firmware version
+      it was made for. Hearts are saved in this browser; the public count comes from each mod's page on GitHub.</p>
+  </section>
+
+  <!-- 3 ─────────────────────────────── build & flash -->
+  <section class="big" id="sec-flash">
+    <div class="shead"><span class="n">3</span><h2>build &amp; flash</h2></div>
+    <div class="flash">
+      <div>
+        <h3 class="light">your firmware</h3>
+        <p class="muted" style="margin-top:0">The <code>minifreak__X_Y_Z.zip</code> package from Arturia (MiniFreak V saves it in your Downloads
+          folder). It stays on this computer: nothing is uploaded, and this site hosts no firmware.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="fileInput" accept=".zip,.mnf,application/zip">
+          <strong>choose firmware .zip</strong> <span class="muted">or drop it here</span>
+        </label>
+        <div id="pkgInfo"></div>
+      </div>
+      <div>
+        <h3 class="light">your build</h3>
+        <div id="build"></div>
+        <div class="btns">
+          <button class="btn accent" id="flashBtn" type="button" disabled>flash</button>
+          <button class="btn" id="saveZip" type="button" disabled>download .zip</button>
+        </div>
+        <p id="flashHint" class="muted" style="font-size:13px"></p>
+        <span id="saveNote" class="muted" style="font-size:13px"></span>
+        <div id="progress" hidden>
+          <div class="pline" style="margin-top:16px"><span id="imgLabel">—</span><span id="imgPct"></span></div>
+          <div class="bar"><div id="imgBar"></div></div>
+          <div class="pline"><span>total</span><span id="totPct"></span></div>
+          <div class="bar"><div id="totBar"></div></div>
+        </div>
+        <pre id="log" hidden></pre>
+      </div>
     </div>
-    <pre id="log" hidden></pre>
   </section>
 
-  <section id="sec-help">
-    <h2>Recovery and notes</h2>
-    <ul>
-      <li><strong>If the MiniFreak won't start</strong> after flashing: hold <strong>Shift + Oct−</strong> while you switch it
-        on. The screen shows "MiniFreak" and the computer sees a "Firmware Updater". Connect here again and flash the
-        unmodified Arturia package.</li>
-      <li>A full flash takes several minutes. Keep the cable connected, the synth powered and this tab open.</li>
-      <li>All seven chips are written, in the same order as Arturia's updater.</li>
-      <li><strong>Windows:</strong> the browser can only reach the DFU interface after the WinUSB driver is installed for it
-        (for example with Zadig). macOS and Linux need no driver. On Linux you may need a udev rule for
-        <code>1c75:0602</code>.</li>
-      <li>Modified firmware is at your own risk. This project is not affiliated with Arturia.</li>
-      <li>Want to write a mod? See <a href="https://github.com/nashsnazzy/SuperFreaky/blob/main/web/mods/README.md" target="_blank" rel="noopener">how mods work</a>.</li>
-    </ul>
+  <section class="big" id="sec-help">
+    <div class="shead"><span class="n">?</span><h2>recovery &amp; notes</h2></div>
+    <div class="notes">
+      <p><strong>If the MiniFreak won't start</strong> after flashing, hold <strong>Shift + Oct−</strong> while you switch it on. The screen
+        shows "MiniFreak" and the computer sees a "Firmware Updater". Connect here again, choose no mods and flash the unmodified package.</p>
+      <p>A full flash takes about 8 minutes. Keep the cable connected, the synth powered and this tab open. All seven chips are
+        written, in the same order as Arturia's updater.</p>
+      <p><strong>Windows:</strong> the browser can only reach the update interface once the WinUSB driver is installed for it (for example
+        with Zadig). macOS needs no driver. On Linux you may need a udev rule for <code>1c75:0602</code>.</p>
+      <p>Modded firmware is at your own risk. SuperFreaky is not affiliated with Arturia.
+        Want to make a mod? Read <a href="https://github.com/nashsnazzy/SuperFreaky/blob/main/web/mods/README.md" target="_blank" rel="noopener">how mods work ↗</a>.</p>
+    </div>
   </section>
-</main>
 
-<footer>
-  Protocol: USB DFU 1.1, with Arturia vendor requests <code>0xF2</code> (bootloader), <code>0xF4</code> (select image) and
-  <code>0xF3</code> (finish), as documented in <a href="https://github.com/arti5an/minifreak-tools" target="_blank" rel="noopener">minifreak-tools</a>.
-</footer>
+  <footer>Flashing protocol: USB DFU 1.1 with Arturia's vendor requests <code>0xF2</code>, <code>0xF4</code> and <code>0xF3</code>, as documented by
+    <a href="https://github.com/arti5an/minifreak-tools" target="_blank" rel="noopener">minifreak-tools</a>. Mod loader idea inspired by
+    <a href="https://github.com/LaP0573/open-field" target="_blank" rel="noopener">open-field</a>.</footer>
+</div>
+
+<dialog id="manual" aria-labelledby="mTitle">
+  <div class="mhead"><div class="art" id="mArt"></div><div><h2 id="mTitle"></h2><div class="sub" id="mSub"></div></div>
+    <button class="close" type="button" aria-label="close manual" data-close>×</button></div>
+  <div class="mbody" id="mBody"></div>
+  <div class="mfoot" id="mFoot"></div>
+</dialog>
 
 <script type="module">
 import * as mf from "./mf.js";
 import { MODS } from "./mods/index.js";
 
 const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const kb = n => (n / 1024).toFixed(0) + " KB";
+const REPO = "nashsnazzy/SuperFreaky";
 let pkg = null, device = null, flashing = false;
 
-// ---------- browser support
-if (!("usb" in navigator)) {
-  $("browserBanner").hidden = false;
-  $("browserBanner").textContent = window.isSecureContext
-    ? "This browser has no WebUSB. Use Chrome or Edge on a desktop computer."
-    : "WebUSB needs a secure (https) page.";
+// ---------- theme
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("sf-theme", t);
+  document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === t));
 }
+document.querySelectorAll(".theme button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+setTheme(document.documentElement.dataset.theme);
 
-// ---------- logging
+// ---------- log
 function log(msg) {
   const el = $("log");
   el.hidden = false;
   el.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
   el.scrollTop = el.scrollHeight;
 }
-const kb = n => (n / 1024).toFixed(0) + " KB";
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// ---------- step 1: firmware
+// ---------- state: added and loved mods
+const added = new Set();
+const loved = new Set(JSON.parse(localStorage.getItem("sf-loved") || "[]"));
+const byId = id => MODS.find(m => m.id === id);
+const chosenMods = () => MODS.filter(m => added.has(m.id));
+{
+  const m = location.hash.match(/mods=([^&]*)/);
+  if (m) for (const id of decodeURIComponent(m[1]).split(",")) if (byId(id)) added.add(id);
+}
+function writeHash() {
+  const ids = chosenMods().map(m => m.id);
+  history.replaceState(null, "", ids.length ? `#mods=${ids.join(",")}` : location.pathname + location.search);
+}
+
+// Public love counts: reactions on each mod's GitHub issue (one unauthenticated API call).
+const loveCount = {};
+fetch(`https://api.github.com/repos/${REPO}/issues?labels=mod&state=all&per_page=100`)
+  .then(r => r.ok ? r.json() : [])
+  .then(list => {
+    for (const i of list) loveCount[i.number] = (i.reactions?.heart ?? 0) + (i.reactions?.["+1"] ?? 0);
+    renderGrid();
+  }).catch(() => {});
+const issueUrl = m => m.discussion ? `https://github.com/${REPO}/issues/${m.discussion}` : null;
+
+// ---------- mods grid
+let filter = "all", query = "";
+const HEART = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.6 3.8 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.3 0 5.5 3.1 4.3 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>`;
+const ORDER = m => (m.status === "test" ? 1 : 0);
+const catalog = [...MODS].sort((a, b) => ORDER(a) - ORDER(b));
+const num = m => String(catalog.indexOf(m) + 1).padStart(2, "0");
+const lc = s => (s || "other").toLowerCase();
+
+function renderFilters() {
+  const cats = [...new Set(catalog.map(m => lc(m.category)))];
+  const tabs = [["all", catalog.length], ...cats.map(c => [c, catalog.filter(m => lc(m.category) === c).length]),
+    ["added", added.size], ["loved", catalog.filter(m => loved.has(m.id)).length]];
+  $("filters").innerHTML = tabs.map(([k, n]) => `<button type="button" data-f="${esc(k)}" aria-pressed="${filter === k}">${esc(k)}<sup>${n}</sup></button>`).join("") +
+    `<input id="search" type="search" placeholder="search" aria-label="search mods" value="${esc(query)}">`;
+  $("search").addEventListener("input", e => { query = e.target.value; renderGrid(false); });
+  $("modCount").textContent = `${catalog.length} to pick from`;
+}
+$("filters").addEventListener("click", e => {
+  const f = e.target.closest("button")?.dataset.f;
+  if (f) { filter = f; renderGrid(); }
+});
+
+function fitLine(m) {
+  const v = Object.keys(m.firmware);
+  if (!pkg) return `<p class="fit">for firmware ${esc(v.join(", "))}</p>`;
+  return mf.supports(m, pkg.version) ? `<p class="fit yes">works with your ${esc(pkg.version)}</p>`
+    : `<p class="fit no">needs firmware ${esc(v.join(" or "))}; yours is ${esc(pkg.version)}</p>`;
+}
+
+function renderGrid(filtersToo = true) {
+  if (filtersToo) renderFilters();
+  const q = query.trim().toLowerCase();
+  const list = catalog.filter(m =>
+    (filter === "all" || (filter === "added" ? added.has(m.id) : filter === "loved" ? loved.has(m.id) : lc(m.category) === filter)) &&
+    (!q || [m.name, m.summary, m.category, m.author].join(" ").toLowerCase().includes(q)));
+  $("grid").innerHTML = list.map(m => {
+    const isAdded = added.has(m.id), isLoved = loved.has(m.id);
+    const count = m.discussion && loveCount[m.discussion] !== undefined ? loveCount[m.discussion] : null;
+    const fits = !pkg || mf.supports(m, pkg.version);
+    return `<article class="card${isAdded ? " added" : ""}" data-id="${esc(m.id)}">
+      <div class="ctop"><span>${num(m)}</span><span>${esc(lc(m.category))}</span></div>
+      <div class="art" aria-hidden="true">${m.art || ""}</div>
+      <h3>${esc(m.name)}</h3>${m.workingTitle ? `<div class="wt">working title · name to come</div>` : ""}
+      <p class="desc">${esc(m.summary)}</p>
+      <div class="meta"><span>v${esc(m.version)} · <span class="st-${esc(m.status)}">${esc(m.status)}</span></span><span class="gap"></span>
+        <button class="pill" type="button" data-act="manual">manual</button>
+        ${m.source ? `<a href="${esc(m.source)}" target="_blank" rel="noopener">source ↗</a>` : ""}</div>
+      ${fitLine(m)}
+      <div class="cfoot"><span class="by">by ${esc(m.author || "unknown")}</span>
+        <button class="heart" type="button" data-act="love" aria-pressed="${isLoved}" aria-label="love ${esc(m.name)}"
+          title="${isLoved ? "You love this (saved in this browser)" : "Love it"}">${HEART}${count ?? ""}</button>
+        <button class="add" type="button" data-act="add" aria-pressed="${isAdded}" ${fits || isAdded ? "" : "disabled"}>${isAdded ? "added ✓" : "add"}</button></div>
+    </article>`;
+  }).join("") + (filter === "all" && !q
+    ? `<a class="card make" href="https://github.com/${REPO}/blob/main/web/mods/README.md" target="_blank" rel="noopener">
+        <div class="art" aria-hidden="true"><svg viewBox="0 0 200 110" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <rect x="62" y="17" width="76" height="76" rx="4" stroke-dasharray="4 6"/><path d="M100 38v34M83 55h34"/></svg></div>
+        <h3>make a mod</h3><p class="desc">A mod is one small file: what it does, how to use it, and the bytes it changes. Read how ↗</p></a>` : "")
+    || `<div class="empty">${filter === "added" ? "No mods added yet." : filter === "loved" ? "No loved mods yet." : "No mods match."}</div>`;
+}
+$("grid").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const m = byId(btn.closest(".card").dataset.id);
+  if (btn.dataset.act === "manual") return openManual(m);
+  if (btn.dataset.act === "love") toggleLove(m);
+  if (btn.dataset.act === "add") toggleAdd(m);
+});
+function toggleLove(m) {
+  loved.has(m.id) ? loved.delete(m.id) : loved.add(m.id);
+  localStorage.setItem("sf-loved", JSON.stringify([...loved]));
+  renderGrid();
+  if ($("manual").open) openManual(m);
+}
+function toggleAdd(m) {
+  added.has(m.id) ? added.delete(m.id) : added.add(m.id);
+  writeHash();
+  renderGrid();
+  renderBuild();
+  refresh();
+  if ($("manual").open) openManual(m);
+}
+
+// ---------- manual
+function openManual(m) {
+  $("mArt").innerHTML = m.art || "";
+  $("mTitle").textContent = m.name + (m.workingTitle ? " (working title)" : "");
+  $("mSub").textContent = `${lc(m.category)} · v${m.version} · ${m.status} · by ${m.author || "unknown"} · firmware ${Object.keys(m.firmware).join(", ")}`;
+  const sections = m.manual?.length ? m.manual : [{ title: "What it does", text: [m.summary] }];
+  $("mBody").innerHTML = sections.map(s => `<h4>${esc(s.title)}</h4>` +
+    (s.text ? s.text.map(t => `<p>${esc(t)}</p>`).join("") : "") +
+    (s.steps ? `<ol>${s.steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : "") +
+    (s.table ? `<table><tr>${s.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${s.table.rows.map(r =>
+      `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>` : "")).join("") +
+    `<h4>Tested</h4>${m.tested?.length ? m.tested.map(t => `<p>${esc(t)}</p>`).join("") : `<p class="warn">Not yet tested on hardware.</p>`}`;
+  const isAdded = added.has(m.id), fits = !pkg || mf.supports(m, pkg.version);
+  $("mFoot").innerHTML = `<button class="add" type="button" data-mact="add" aria-pressed="${isAdded}" ${fits || isAdded ? "" : "disabled"}>${isAdded ? "added ✓" : "add"}</button>
+    <button class="heart" type="button" data-mact="love" aria-pressed="${loved.has(m.id)}">${HEART}${loved.has(m.id) ? "loved" : "love it"}</button>
+    ${issueUrl(m) ? `<a href="${issueUrl(m)}" target="_blank" rel="noopener">add a ❤️ on GitHub to count it publicly ↗</a>` : ""}
+    <span class="gap"></span>${m.source ? `<a href="${esc(m.source)}" target="_blank" rel="noopener">source ↗</a>` : ""}`;
+  $("mFoot").onclick = e => {
+    const a = e.target.closest("button[data-mact]")?.dataset.mact;
+    if (a === "add") toggleAdd(m);
+    if (a === "love") toggleLove(m);
+  };
+  if (!$("manual").open) $("manual").showModal();
+  history.replaceState(null, "", location.pathname + location.search + `#manual=${m.id}` + (added.size ? `&mods=${chosenMods().map(x => x.id).join(",")}` : ""));
+}
+$("manual").addEventListener("click", e => { if (e.target === $("manual") || e.target.closest("[data-close]")) $("manual").close(); });
+$("manual").addEventListener("close", writeHash);
+
+// ---------- build
+function problems() {
+  const mods = chosenMods();
+  if (pkg) return mf.selectionProblems(mods, pkg.version);
+  const v = Object.keys(mods[0]?.firmware ?? {})[0] ?? "";
+  return mf.selectionProblems(mods, v).filter(p => !/doesn't support/.test(p));
+}
+function renderBuild() {
+  const mods = chosenMods(), probs = problems();
+  let grow = "";
+  if (pkg && mods.length && !probs.length) {
+    try {
+      const out = mf.applyMods(pkg, mods);
+      const d = out.images.map((img, i) => [img.role, img.data.length - pkg.images[i].data.length]).filter(([, n]) => n);
+      grow = d.map(([r, n]) => `${r} image grows by ${n} bytes`).join(", ");
+    } catch (e) { probs.push(e.message); }
+  }
+  $("build").innerHTML = (mods.length
+    ? `<ul class="build">${mods.map(m => `<li><span>${esc(m.name)} <small>v${esc(m.version)} · ${esc(m.status)}</small></span>
+        <button type="button" data-rm="${esc(m.id)}" aria-label="remove ${esc(m.name)}" title="remove">×</button></li>`).join("")}</ul>
+       <p class="muted" style="font-size:13px">${grow ? esc(grow) + " · " : ""}<button type="button" class="linkbtn" id="shareSel">copy a link to this build</button></p>`
+    : `<p class="muted">No mods added: the firmware will be flashed unmodified, which is also how you go back to stock.
+       <a href="#sec-mods">Pick mods ↑</a></p>`) +
+    probs.map(p => `<div class="finding bad"><strong>✕ ${esc(p)}</strong></div>`).join("");
+  $("shareSel")?.addEventListener("click", e => navigator.clipboard.writeText(location.href)
+    .then(() => { e.target.textContent = "link copied"; setTimeout(() => e.target.textContent = "copy a link to this build", 1500); }));
+}
+$("build").addEventListener("click", e => { const id = e.target.dataset?.rm; if (id) toggleAdd(byId(id)); });
+function buildPackage() { return mf.applyMods(pkg, chosenMods()); }
+
+// ---------- firmware
 async function loadFile(file) {
   pkg = null;
   $("pkgInfo").innerHTML = `<p class="muted">Reading ${esc(file.name)}…</p>`;
   try {
     pkg = mf.loadPackage(await mf.readZip(await file.arrayBuffer()));
+    const rows = pkg.images.map(i =>
+      `<tr><td>${i.num}</td><td>${esc(i.role)}</td><td class="num">${kb(i.data.length)}</td><td class="ok">checksum OK</td></tr>`).join("");
+    $("pkgInfo").innerHTML = `<p><strong>firmware ${esc(pkg.version)}</strong> <span class="ok">· all 7 images valid</span></p>
+      <table><tr><th>#</th><th>chip</th><th class="num">size</th><th></th></tr>${rows}</table>`;
   } catch (e) {
     $("pkgInfo").innerHTML = `<p class="bad">${esc(e.message)}</p>`;
-    renderMods();
-    refresh();
-    return;
   }
-  const rows = pkg.images.map(i =>
-    `<tr><td>${i.num}</td><td>${esc(i.role)}</td><td class="num">${kb(i.data.length)}</td><td class="ok">checksum OK</td></tr>`).join("");
-  $("pkgInfo").innerHTML = `<p><strong>Firmware ${esc(pkg.version)}</strong> <span class="ok">· all 7 images valid</span></p>
-    <table><tr><th>#</th><th>chip</th><th class="num">size</th><th></th></tr>${rows}</table>`;
-  renderMods();
-  refresh();
+  renderGrid(); renderBuild(); refresh();
 }
 const drop = $("drop");
 $("fileInput").addEventListener("change", e => e.target.files[0] && loadFile(e.target.files[0]));
@@ -220,93 +506,23 @@ drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add(
 drop.addEventListener("dragleave", () => drop.classList.remove("hover"));
 drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("hover"); e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]); });
 
-// ---------- mods
-const selected = new Set();
-const byId = id => MODS.find(m => m.id === id);
-function readHash() {
-  const m = location.hash.match(/mods=([^&]*)/);
-  if (m) for (const id of decodeURIComponent(m[1]).split(",")) if (byId(id)) selected.add(id);
-}
-function writeHash() {
-  const ids = MODS.filter(m => selected.has(m.id)).map(m => m.id);
-  history.replaceState(null, "", ids.length ? `#mods=${ids.join(",")}` : location.pathname + location.search);
-}
-const chosenMods = () => MODS.filter(m => selected.has(m.id));
-const STATUS_TEXT = { test: "test", experimental: "experimental", beta: "beta", stable: "stable" };
-
-function renderMods() {
-  // Real mods first, test mods last; keep catalog order otherwise.
-  const list = [...MODS].sort((a, b) => (a.status === "test") - (b.status === "test"));
-  $("modList").innerHTML = list.map(m => {
-    const versions = Object.keys(m.firmware);
-    const fits = !pkg || mf.supports(m, pkg.version);
-    const fw = !pkg ? `firmware ${versions.join(", ")}`
-      : fits ? `<span class="ok">works with your ${esc(pkg.version)}</span>`
-      : `<span class="bad">needs firmware ${esc(versions.join(" or "))}, you loaded ${esc(pkg.version)}</span>`;
-    const how = (m.howTo?.length ? `<ol>${m.howTo.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "") +
-      (m.notes ? `<p>${esc(m.notes)}</p>` : "") +
-      (m.tested?.length ? `<p class="muted">Tested: ${m.tested.map(esc).join(" ")}</p>` : `<p class="warn">Not yet tested on hardware.</p>`);
-    return `<div class="mod${fits ? "" : " unfit"}">
-      <label class="switch" title="${selected.has(m.id) ? "Remove" : "Add"} ${esc(m.name)}">
-        <input type="checkbox" data-id="${esc(m.id)}" ${selected.has(m.id) ? "checked" : ""} ${fits || selected.has(m.id) ? "" : "disabled"}
-          aria-label="${esc(m.name)}"><span></span></label>
-      <div>
-        <h3>${esc(m.name)} <span class="badge ${esc(m.status)}">${STATUS_TEXT[m.status]}</span>${m.workingTitle ? ` <span class="badge">working title</span>` : ""}</h3>
-        <div class="meta">${esc(m.category || "Other")} · v${esc(m.version)} · ${fw}</div>
-        <p>${esc(m.summary)}</p>
-        ${how ? `<details><summary>How to use</summary>${how}</details>` : ""}
-      </div></div>`;
-  }).join("");
-  renderSelection();
-}
-$("modList").addEventListener("change", e => {
-  const id = e.target.dataset?.id;
-  if (!id) return;
-  e.target.checked ? selected.add(id) : selected.delete(id);
-  writeHash();
-  renderMods();
-  refresh();
-});
-
-function selectionProblems() {
-  const mods = chosenMods();
-  return pkg ? mf.selectionProblems(mods, pkg.version)
-             : mf.selectionProblems(mods, Object.keys(mods[0]?.firmware ?? {})[0] ?? "").filter(p => !/doesn't support/.test(p));
-}
-function renderSelection() {
-  const mods = chosenMods(), problems = selectionProblems();
-  let grow = "";
-  if (pkg && !problems.length && mods.length) {
-    try {
-      const out = mf.applyMods(pkg, mods);
-      const d = out.images.map((img, i) => [img.role, img.data.length - pkg.images[i].data.length]).filter(([, n]) => n);
-      grow = d.length ? ` · ${d.map(([r, n]) => `${esc(r)} grows by ${n} bytes`).join(", ")}` : "";
-    } catch (e) { problems.push(e.message); }
-  }
-  $("selection").innerHTML = (mods.length
-      ? `<strong>${mods.length} mod${mods.length > 1 ? "s" : ""} selected:</strong> ${mods.map(m => esc(m.name)).join(", ")}${grow}
-         <button id="shareSel" type="button" style="margin-left:8px;padding:3px 10px;font-size:13px">Copy link to this selection</button>`
-      : `<span class="muted">No mods selected: the firmware will be flashed unmodified.</span>`) +
-    problems.map(p => `<div class="finding bad"><strong>✕ ${esc(p)}</strong></div>`).join("");
-  $("shareSel")?.addEventListener("click", e => navigator.clipboard.writeText(location.href)
-    .then(() => { e.target.textContent = "Link copied"; setTimeout(() => e.target.textContent = "Copy link to this selection", 1500); }));
-}
-readHash();
-renderMods();
-function buildPackage() { return mf.applyMods(pkg, chosenMods()); }
-
 $("saveZip").addEventListener("click", () => {
   try {
     const out = buildPackage();
-    const bytes = mf.packageZip(out);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+    a.href = URL.createObjectURL(new Blob([mf.packageZip(out)], { type: "application/zip" }));
     a.download = `minifreak__${pkg.version.split(".").slice(0, 3).join("_")}${out.mods.length ? "_superfreaky" : ""}.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    $("saveNote").textContent = out.mods.length ? `with ${chosenMods().map(m => m.name).join(", ")}` : "unmodified";
+    $("saveNote").textContent = out.mods.length ? `saved with ${chosenMods().map(m => m.name).join(", ")}` : "saved unmodified";
   } catch (e) { $("saveNote").textContent = e.message; }
 });
+
+if (!("usb" in navigator)) {
+  $("browserBanner").hidden = false;
+  $("browserBanner").innerHTML = `<strong>✕ ${window.isSecureContext ? "This browser has no WebUSB. Use Chrome or Edge on a desktop computer."
+    : "WebUSB needs a secure (https) page."}</strong>`;
+}
 
 // ---------- step 3: device
 const FILTER = { filters: [{ vendorId: mf.VID }] };   // any Arturia device: the report says what was picked
@@ -516,21 +732,45 @@ if ("usb" in navigator) {
   });
 }
 
+// ---------- device state → page and drawing
+function setScreen(lines) {
+  const el = $("mfScreen");
+  if (el) el.innerHTML = lines.map((l, i) => `<tspan x="380" dy="${i ? 15 : 0}">${esc(l)}</tspan>`).join("");
+}
+function hilite(which) {
+  document.querySelectorAll("[data-hl]").forEach(el => el.classList.toggle("hl", el.dataset.hl === which));
+}
 function refresh(note) {
-  const buildable = !!pkg && !selectionProblems().length;
-  $("saveZip").disabled = !buildable;
-  $("flashHint").hidden = !!pkg;
+  const buildable = !!pkg && !problems().length;
   const mode = device ? mf.modeOf(device) : null;
-  $("devDot").className = "dot" + (mode === "bootloader" ? " ok" : mode ? " warn" : "");
-  $("devText").textContent = note && !device ? note
-    : mode === "bootloader" ? "MiniFreak in bootloader: ready to flash"
-    : mode === "normal" ? "MiniFreak connected in normal mode: reboot it into the bootloader to flash"
-    : awaitingBootloader ? "Rebooting… if it doesn't reconnect on its own, click Connect and choose “Firmware Updater”"
-    : "No MiniFreak connected";
+  $("devStatus").className = "status" + (mode === "bootloader" ? " boot" : mode ? " normal" : "");
+  $("devStatusText").textContent = mode === "bootloader" ? "bootloader" : mode ? "connected" : awaitingBootloader ? "rebooting…" : "not connected";
+  if (flashing) {
+    $("devTitle").textContent = "flashing…";
+    $("devText").textContent = "Keep the cable connected, the MiniFreak switched on and this tab open.";
+  } else if (mode === "bootloader") {
+    $("devTitle").textContent = "ready to flash";
+    $("devText").textContent = "The MiniFreak is in its bootloader. Choose your mods and firmware below, then hit flash.";
+    setScreen(["Firmware", "Updater"]); hilite("");
+  } else if (mode === "normal") {
+    $("devTitle").textContent = "connected";
+    $("devText").textContent = "To flash, the MiniFreak restarts into its bootloader. Hit reboot, or hold Shift + Oct− while switching it on.";
+    setScreen(["connected"]); hilite("boot");
+  } else if (awaitingBootloader || note) {
+    $("devTitle").textContent = "rebooting…";
+    $("devText").textContent = note || "If it doesn't reconnect by itself, hit connect and choose “Firmware Updater”.";
+    setScreen(["rebooting"]); hilite("");
+  } else {
+    $("devTitle").textContent = "plug in your MiniFreak";
+    setScreen(["not", "connected"]); hilite("usb");
+  }
   $("bootBtn").hidden = mode !== "normal";
   $("connectBtn").hidden = !!device;
-  $("flashBtn").disabled = !(buildable && mode === "bootloader") || flashing;
   $("bootBtn").disabled = flashing;
+  $("flashBtn").disabled = !(buildable && mode === "bootloader") || flashing;
+  $("saveZip").disabled = !buildable || flashing;
+  $("flashHint").textContent = !pkg ? "Load your firmware to build." : !buildable ? "Fix the problems above to build."
+    : mode !== "bootloader" ? "Connect the MiniFreak in its bootloader (step 1) to flash." : "";
 }
 
 // ---------- flash
@@ -577,7 +817,13 @@ $("flashBtn").addEventListener("click", async () => {
   }
 });
 
+renderGrid();
+renderBuild();
 refresh();
+{
+  const m = location.hash.match(/manual=([a-z0-9-]+)/);
+  if (m && byId(m[1])) openManual(byId(m[1]));
+}
 </script>
 </body>
 </html>

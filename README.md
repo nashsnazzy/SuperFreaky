@@ -6,6 +6,9 @@ browser. You don't need Arturia's software.
 
 **Open the loader: https://nashsnazzy.github.io/SuperFreaky/** (Chrome or Edge on a desktop computer)
 
+Each mod has a card with what it does, an **add** button, a **love** heart (public count = ❤️ reactions on the mod's
+[issue](https://github.com/nashsnazzy/SuperFreaky/issues?q=label%3Amod)) and a **manual**.
+
 Everything runs in the page. Your firmware is never uploaded, and this
 project doesn't host or redistribute Arturia firmware. Mods carry only their own
 code, plus the few original bytes each one checks before changing them.
