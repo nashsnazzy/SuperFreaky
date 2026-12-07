@@ -148,7 +148,7 @@ Notes:
 - **Why setCtrl and not raw RAM.** 0x08137e68 does Preset::set, then UI 0x08164d78, the dirty flag, MIDI echo, and 0x08160b84, which rebuilds the live chord struct at 0x10008de4+0x1f4. Writing 0x1000aa9a.. directly would leave the engine and UI stale (params, high).
 - **Alternative direct write** (only if setCtrl is unsafe in the router's context): call 0x08160b84 yourself with the controller [0x10000124] and a stack msg {u16 idx, i16 val} after Preset::set. That skips the UI and dirty flag. Not recommended.
 - **Unused Offset slots.** Leave them as they are; Length bounds which slots are used. You can optionally write 0 to Offset[n..7] for a clean preset.
-- **Chord-quality table.** Place it right after the code, 2-aligned, still below 0x081c0000. Generate the encoded values in Python (in chordstep) using the formulas in §1.1. Never divide in Thumb. Suggested defaults:
+- **Chord-quality table.** Place it right after the code, 2-aligned, still below 0x081c0000. Generate the encoded values in Python using the formulas in §1.1. Never divide in Thumb. Suggested defaults:
   - F = maj (0,4,7)
   - F# = min (0,3,7)
   - G = 7 (0,4,7,10)
