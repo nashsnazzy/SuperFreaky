@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SuperFreaky · MiniFreak mod loader</title>
+<meta name="description" content="Choose mods for your Arturia MiniFreak, apply them to your own firmware and flash it from the browser over WebUSB. Nothing is uploaded or hosted.">
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #e2e0d8;
+    --accent: #d2491f; --accent-ink: #ffffff; --ok: #2f7d4f; --warn: #b26b00; --bad: #b3261e;
+    --bar: #ecebe5; --code: #f0efe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141413; --panel: #1d1d1b; --ink: #ecebe5; --muted: #9b9a93; --line: #34332f;
+      --accent: #ef6a3d; --accent-ink: #141413; --ok: #5cbf86; --warn: #e2a33b; --bad: #ef6b63;
+      --bar: #2a2926; --code: #262522;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header, main, footer { max-width: 780px; margin: 0 auto; padding: 0 16px; }
+  header { padding-top: 32px; }
+  header .brand { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 10px; }
+  header p { color: var(--muted); margin: 0 0 14px; }
+  nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; margin-bottom: 8px; }
+  nav a { color: var(--ink); }
+  a { color: var(--accent); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 18px 0; }
+  section.off { opacity: .45; pointer-events: none; }
+  h2 { font-size: 18px; margin: 0 0 4px; display: flex; gap: 10px; align-items: baseline; }
+  h2 .n { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .banner { border-radius: 10px; padding: 12px 14px; margin: 14px 0; font-size: 14px; border: 1px solid var(--line); }
+  .banner.bad { border-color: var(--bad); color: var(--bad); }
+  .banner.warn { border-color: var(--warn); }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center; cursor: pointer; }
+  .drop.hover { border-color: var(--accent); }
+  .drop input { display: none; }
+  button { font: inherit; border-radius: 8px; padding: 9px 16px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+  td, th { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .muted { color: var(--muted); }
+  .mod { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .mod:last-child { border-bottom: 0; }
+  .mod h3 { font-size: 16px; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .mod p { margin: 4px 0 0; font-size: 14px; }
+  .mod .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .mod details { margin-top: 6px; font-size: 14px; }
+  .mod details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+  .mod details ol { margin: 6px 0; }
+  .mod.unfit h3, .mod.unfit > div > p { opacity: .55; }
+  .badge { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; border-radius: 999px;
+    padding: 1px 8px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.experimental, .badge.beta { border-color: var(--warn); color: var(--warn); }
+  .badge.stable { border-color: var(--ok); color: var(--ok); }
+  .switch { position: relative; flex: none; width: 42px; height: 24px; margin-top: 1px; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; background: var(--bar); border: 1px solid var(--line); border-radius: 999px; transition: background .15s; }
+  .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+  .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .switch input:disabled { cursor: not-allowed; } .switch input:disabled + span { opacity: .45; }
+  #selection { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; font-size: 14px; }
+  .status { font-size: 15px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+  .bar { height: 10px; background: var(--bar); border-radius: 6px; overflow: hidden; margin: 6px 0 2px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .pline { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .finding { border-left: 3px solid var(--line); padding: 6px 10px; margin: 8px 0; font-size: 14px; }
+  .finding span { display: block; color: var(--muted); margin-top: 2px; }
+  .finding.ok { border-color: var(--ok); } .finding.warn { border-color: var(--warn); } .finding.bad { border-color: var(--bad); }
+  .finding.bad strong { color: var(--bad); }
+  pre#usbReport { background: var(--code); border-radius: 8px; padding: 10px; font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
+  pre#log { background: var(--code); border-radius: 8px; padding: 10px; font-size: 12px; max-height: 180px;
+    overflow: auto; white-space: pre-wrap; margin: 12px 0 0; }
+  ol, ul { padding-left: 20px; } li { margin: 4px 0; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 90%; }
+  footer { color: var(--muted); font-size: 13px; padding-bottom: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">SuperFreaky</div>
+  <h1>Mod loader for the MiniFreak</h1>
+  <p>Pick the mods you want, load the MiniFreak firmware you downloaded from Arturia, and flash the result over USB.
+    Everything runs in this page: your firmware is never uploaded, and this site hosts none. Unofficial and at your own
+    risk; not affiliated with Arturia.</p>
+  <nav><a href="#sec-mods">mods</a><a href="#sec-firmware">firmware</a><a href="#sec-flash">flash</a><a href="#sec-help">recovery</a>
+    <a href="https://github.com/nashsnazzy/SuperFreaky" target="_blank" rel="noopener">source ↗</a></nav>
+  <div id="browserBanner" class="banner bad" hidden></div>
+</header>
+
+<main>
+  <section id="sec-mods">
+    <h2><span class="n">1</span> Choose mods</h2>
+    <p class="sub">Each mod states which firmware it was made for, and checks every byte it changes before changing it.
+      Choose none to flash the unmodified firmware (for example to go back to stock).</p>
+    <div id="modList"></div>
+    <div id="selection"></div>
+  </section>
+
+  <section id="sec-firmware">
+    <h2><span class="n">2</span> Your firmware</h2>
+    <p class="sub">The <code>minifreak__X_Y_Z.zip</code> package from Arturia (MiniFreak V saves it in your Downloads folder),
+      or the same files zipped again.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="fileInput" accept=".zip,.mnf,application/zip">
+      <strong>Choose firmware .zip</strong> <span class="muted">or drop it here</span>
+    </label>
+    <div id="pkgInfo"></div>
+    <div class="row"><button id="saveZip" disabled>Download modded .zip</button><span id="saveNote" class="muted"></span></div>
+  </section>
+
+  <section id="sec-flash">
+    <h2><span class="n">3</span> Connect and flash</h2>
+    <p class="sub">Use Chrome or Edge on a desktop computer. Quit <strong>MiniFreak V</strong> and <strong>Arturia Software
+      Center</strong> first, because they hold the USB connection.</p>
+    <div class="status"><span class="dot" id="devDot"></span><span id="devText">No MiniFreak connected</span></div>
+    <div class="row">
+      <button id="connectBtn">Connect MiniFreak</button>
+      <button id="bootBtn" hidden>Reboot into bootloader</button>
+      <button id="flashBtn" class="primary" disabled>Flash</button>
+      <button id="checkBtn">Check USB access</button>
+    </div>
+    <p id="flashHint" class="muted" hidden>Load your firmware in step 2 to enable Flash.</p>
+    <div id="usbFindings"></div>
+    <details id="usbReportWrap" hidden><summary>USB report <button id="copyReport" type="button">Copy</button></summary>
+      <pre id="usbReport"></pre></details>
+    <div id="progress" hidden>
+      <div class="pline" style="margin-top:16px"><span id="imgLabel">—</span><span id="imgPct"></span></div>
+      <div class="bar"><div id="imgBar"></div></div>
+      <div class="pline"><span>Total</span><span id="totPct"></span></div>
+      <div class="bar"><div id="totBar"></div></div>
+    </div>
+    <pre id="log" hidden></pre>
+  </section>
+
+  <section id="sec-help">
+    <h2>Recovery and notes</h2>
+    <ul>
+      <li><strong>If the MiniFreak won't start</strong> after flashing: hold <strong>Shift + Oct−</strong> while you switch it
+        on. The screen shows "MiniFreak" and the computer sees a "Firmware Updater". Connect here again and flash the
+        unmodified Arturia package.</li>
+      <li>A full flash takes several minutes. Keep the cable connected, the synth powered and this tab open.</li>
+      <li>All seven chips are written, in the same order as Arturia's updater.</li>
+      <li><strong>Windows:</strong> the browser can only reach the DFU interface after the WinUSB driver is installed for it
+        (for example with Zadig). macOS and Linux need no driver. On Linux you may need a udev rule for
+        <code>1c75:0602</code>.</li>
+      <li>Modified firmware is at your own risk. This project is not affiliated with Arturia.</li>
+      <li>Want to write a mod? See <a href="https://github.com/nashsnazzy/SuperFreaky/blob/main/web/mods/README.md" target="_blank" rel="noopener">how mods work</a>.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  Protocol: USB DFU 1.1, with Arturia vendor requests <code>0xF2</code> (bootloader), <code>0xF4</code> (select image) and
+  <code>0xF3</code> (finish), as documented in <a href="https://github.com/arti5an/minifreak-tools" target="_blank" rel="noopener">minifreak-tools</a>.
+</footer>
+
+<script type="module">
+import * as mf from "./mf.js";
+import { MODS } from "./mods/index.js";
+
+const $ = id => document.getElementById(id);
+let pkg = null, device = null, flashing = false;
+
+// ---------- browser support
+if (!("usb" in navigator)) {
+  $("browserBanner").hidden = false;
+  $("browserBanner").textContent = window.isSecureContext
+    ? "This browser has no WebUSB. Use Chrome or Edge on a desktop computer."
+    : "WebUSB needs a secure (https) page.";
+}
+
+// ---------- logging
+function log(msg) {
+  const el = $("log");
+  el.hidden = false;
+  el.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+const kb = n => (n / 1024).toFixed(0) + " KB";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- step 1: firmware
+async function loadFile(file) {
+  pkg = null;
+  $("pkgInfo").innerHTML = `<p class="muted">Reading ${esc(file.name)}…</p>`;
+  try {
+    pkg = mf.loadPackage(await mf.readZip(await file.arrayBuffer()));
+  } catch (e) {
+    $("pkgInfo").innerHTML = `<p class="bad">${esc(e.message)}</p>`;
+    renderMods();
+    refresh();
+    return;
+  }
+  const rows = pkg.images.map(i =>
+    `<tr><td>${i.num}</td><td>${esc(i.role)}</td><td class="num">${kb(i.data.length)}</td><td class="ok">checksum OK</td></tr>`).join("");
+  $("pkgInfo").innerHTML = `<p><strong>Firmware ${esc(pkg.version)}</strong> <span class="ok">· all 7 images valid</span></p>
+    <table><tr><th>#</th><th>chip</th><th class="num">size</th><th></th></tr>${rows}</table>`;
+  renderMods();
+  refresh();
+}
+const drop = $("drop");
+$("fileInput").addEventListener("change", e => e.target.files[0] && loadFile(e.target.files[0]));
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("hover"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("hover"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("hover"); e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]); });
+
+// ---------- mods
+const selected = new Set();
+const byId = id => MODS.find(m => m.id === id);
+function readHash() {
+  const m = location.hash.match(/mods=([^&]*)/);
+  if (m) for (const id of decodeURIComponent(m[1]).split(",")) if (byId(id)) selected.add(id);
+}
+function writeHash() {
+  const ids = MODS.filter(m => selected.has(m.id)).map(m => m.id);
+  history.replaceState(null, "", ids.length ? `#mods=${ids.join(",")}` : location.pathname + location.search);
+}
+const chosenMods = () => MODS.filter(m => selected.has(m.id));
+const STATUS_TEXT = { test: "test", experimental: "experimental", beta: "beta", stable: "stable" };
+
+function renderMods() {
+  // Real mods first, test mods last; keep catalog order otherwise.
+  const list = [...MODS].sort((a, b) => (a.status === "test") - (b.status === "test"));
+  $("modList").innerHTML = list.map(m => {
+    const versions = Object.keys(m.firmware);
+    const fits = !pkg || mf.supports(m, pkg.version);
+    const fw = !pkg ? `firmware ${versions.join(", ")}`
+      : fits ? `<span class="ok">works with your ${esc(pkg.version)}</span>`
+      : `<span class="bad">needs firmware ${esc(versions.join(" or "))}, you loaded ${esc(pkg.version)}</span>`;
+    const how = (m.howTo?.length ? `<ol>${m.howTo.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "") +
+      (m.notes ? `<p>${esc(m.notes)}</p>` : "") +
+      (m.tested?.length ? `<p class="muted">Tested: ${m.tested.map(esc).join(" ")}</p>` : `<p class="warn">Not yet tested on hardware.</p>`);
+    return `<div class="mod${fits ? "" : " unfit"}">
+      <label class="switch" title="${selected.has(m.id) ? "Remove" : "Add"} ${esc(m.name)}">
+        <input type="checkbox" data-id="${esc(m.id)}" ${selected.has(m.id) ? "checked" : ""} ${fits || selected.has(m.id) ? "" : "disabled"}
+          aria-label="${esc(m.name)}"><span></span></label>
+      <div>
+        <h3>${esc(m.name)} <span class="badge ${esc(m.status)}">${STATUS_TEXT[m.status]}</span>${m.workingTitle ? ` <span class="badge">working title</span>` : ""}</h3>
+        <div class="meta">${esc(m.category || "Other")} · v${esc(m.version)} · ${fw}</div>
+        <p>${esc(m.summary)}</p>
+        ${how ? `<details><summary>How to use</summary>${how}</details>` : ""}
+      </div></div>`;
+  }).join("");
+  renderSelection();
+}
+$("modList").addEventListener("change", e => {
+  const id = e.target.dataset?.id;
+  if (!id) return;
+  e.target.checked ? selected.add(id) : selected.delete(id);
+  writeHash();
+  renderMods();
+  refresh();
+});
+
+function selectionProblems() {
+  const mods = chosenMods();
+  return pkg ? mf.selectionProblems(mods, pkg.version)
+             : mf.selectionProblems(mods, Object.keys(mods[0]?.firmware ?? {})[0] ?? "").filter(p => !/doesn't support/.test(p));
+}
+function renderSelection() {
+  const mods = chosenMods(), problems = selectionProblems();
+  let grow = "";
+  if (pkg && !problems.length && mods.length) {
+    try {
+      const out = mf.applyMods(pkg, mods);
+      const d = out.images.map((img, i) => [img.role, img.data.length - pkg.images[i].data.length]).filter(([, n]) => n);
+      grow = d.length ? ` · ${d.map(([r, n]) => `${esc(r)} grows by ${n} bytes`).join(", ")}` : "";
+    } catch (e) { problems.push(e.message); }
+  }
+  $("selection").innerHTML = (mods.length
+      ? `<strong>${mods.length} mod${mods.length > 1 ? "s" : ""} selected:</strong> ${mods.map(m => esc(m.name)).join(", ")}${grow}
+         <button id="shareSel" type="button" style="margin-left:8px;padding:3px 10px;font-size:13px">Copy link to this selection</button>`
+      : `<span class="muted">No mods selected: the firmware will be flashed unmodified.</span>`) +
+    problems.map(p => `<div class="finding bad"><strong>✕ ${esc(p)}</strong></div>`).join("");
+  $("shareSel")?.addEventListener("click", e => navigator.clipboard.writeText(location.href)
+    .then(() => { e.target.textContent = "Link copied"; setTimeout(() => e.target.textContent = "Copy link to this selection", 1500); }));
+}
+readHash();
+renderMods();
+function buildPackage() { return mf.applyMods(pkg, chosenMods()); }
+
+$("saveZip").addEventListener("click", () => {
+  try {
+    const out = buildPackage();
+    const bytes = mf.packageZip(out);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+    a.download = `minifreak__${pkg.version.split(".").slice(0, 3).join("_")}${out.mods.length ? "_superfreaky" : ""}.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    $("saveNote").textContent = out.mods.length ? `with ${chosenMods().map(m => m.name).join(", ")}` : "unmodified";
+  } catch (e) { $("saveNote").textContent = e.message; }
+});
+
+// ---------- step 3: device
+const FILTER = { filters: [{ vendorId: mf.VID }] };   // any Arturia device: the report says what was picked
+const hex = (n, w) => n.toString(16).padStart(w, "0");
+const OS = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
+const isWin = OS.includes("win"), isMac = OS.includes("mac"), isLinux = OS.includes("linux");
+const QUIT_APPS = "Quit MiniFreak V (the app, and any DAW that has the MiniFreak V plug-in loaded) and Arturia Software Center, " +
+  "including its menu-bar/tray helper. Close any other tab with this page open. Then unplug the MiniFreak, plug it back in, and try again.";
+
+function envFindings() {
+  const f = [];
+  if (!window.isSecureContext)
+    f.push(["bad", "This page isn't loaded over https, so the browser hides USB from it.", "Open https://nashsnazzy.github.io/SuperFreaky/ instead."]);
+  if (window.top !== window.self)
+    f.push(["bad", "The page is running inside a frame, where USB is normally blocked.", "Open the page in its own tab."]);
+  const pol = document.permissionsPolicy || document.featurePolicy;
+  if (pol?.allowsFeature && !pol.allowsFeature("usb"))
+    f.push(["bad", "A permissions policy on this page blocks USB.", "Open https://nashsnazzy.github.io/SuperFreaky/ directly in Chrome or Edge."]);
+  if (!("usb" in navigator)) {
+    const chromium = !!navigator.userAgentData?.brands?.some(b => /Chrom|Edge|Opera|Brave/i.test(b.brand));
+    f.push(["bad", chromium ? "WebUSB is switched off in this browser." : "This browser has no WebUSB (Safari and Firefox don't support it).",
+      chromium ? "Some Chromium browsers (for example Brave), and company-managed Chrome, turn WebUSB off. Use Google Chrome or Microsoft Edge; on a managed computer check chrome://policy for WebUSB settings."
+               : "Use Google Chrome or Microsoft Edge on a desktop computer."]);
+  }
+  return f;
+}
+
+function explain(stage, e, ctx = {}) {
+  const what = `${e.name}: ${e.message}`;
+  if (stage === "request") {
+    if (e.name === "NotFoundError")
+      return ["warn", "No device was chosen in the browser's list.",
+        "If the list was empty, the browser can't see the MiniFreak at all: switch it on, use a USB cable that carries data " +
+        "(some are charge-only), plug straight into the computer rather than a hub or dock, and close other tabs of this page." +
+        (isWin ? " On Windows the update interface also needs the WinUSB driver (see Recovery and notes)." : "") +
+        (isLinux ? " On Linux add a udev rule giving your user access to 1c75:0602." : "")];
+    if (/gesture/i.test(e.message))
+      return ["warn", "The browser only shows the device list right after a click.", "Click the button again."];
+    if (e.name === "SecurityError")
+      return ["bad", `The browser refused to show the USB device list (${what}).`,
+        "USB access is turned off for this site or by your organisation. Click the icon left of the address bar and allow USB devices, " +
+        "check chrome://settings/content/usbDevices, and on a managed computer chrome://policy."];
+  }
+  if (stage === "open") {
+    if (e.name === "InvalidStateError") return ["ok", "The device was already open in this tab."];
+    if (e.name === "SecurityError" || /access denied/i.test(e.message))
+      return ["bad", `The computer denied access to the MiniFreak (${what}).`,
+        isWin ? "On Windows, Chrome can only open the device when its update interface uses the WinUSB driver. Install WinUSB for " +
+                "“MiniFreak” / “Firmware Updater” interface 1 with Zadig, then unplug and replug. Also: " + QUIT_APPS
+        : isLinux ? "On Linux, add a udev rule for 1c75:0602 (MODE=\"0666\" or your plugdev group), reload udev, then unplug and replug."
+        : QUIT_APPS];
+    return ["bad", `The MiniFreak couldn't be opened (${what}).`, QUIT_APPS];
+  }
+  if (stage === "claim") {
+    if (e.name === "SecurityError" || /protected/i.test(e.message))
+      return ["bad", `Chrome won't give this page interface ${ctx.n} (${ctx.cls}): it's a protected class (${what}).`,
+        "This shouldn't happen for the update interface. Copy the USB report below and send it to the project."];
+    return ["bad", `Another program is holding the MiniFreak's update interface ${ctx.n} (${what}).`,
+      QUIT_APPS + (isWin ? " On Windows this also happens if interface " + ctx.n + " still uses Arturia's driver instead of WinUSB." : "")];
+  }
+  return ["bad", `${stage} failed (${what}).`];
+}
+
+let lastReport = [];
+function showFindings(list, report) {
+  $("usbFindings").innerHTML = list.map(([lvl, msg, fix]) =>
+    `<div class="finding ${lvl}"><strong>${lvl === "ok" ? "✓" : lvl === "warn" ? "!" : "✕"} ${esc(msg)}</strong>${fix ? `<span>${esc(fix)}</span>` : ""}</div>`).join("");
+  if (report) {
+    lastReport = report;
+    $("usbReport").textContent = report.join("\n");
+    $("usbReportWrap").hidden = false;
+  }
+}
+$("copyReport").addEventListener("click", e => {
+  e.preventDefault();
+  navigator.clipboard.writeText(lastReport.join("\n")).then(() => { e.target.textContent = "Copied"; setTimeout(() => e.target.textContent = "Copy", 1500); });
+});
+
+function describe(dev, rep) {
+  rep.push(`device: ${dev.manufacturerName || "?"} / ${dev.productName || "?"}  id ${hex(dev.vendorId, 4)}:${hex(dev.productId, 4)}  ` +
+    `version ${dev.deviceVersionMajor}.${dev.deviceVersionMinor}.${dev.deviceVersionSubminor}  opened=${dev.opened}`);
+  const cfg = dev.configuration ?? dev.configurations?.[0];
+  for (const intf of cfg?.interfaces ?? []) {
+    const alt = intf.alternate ?? intf.alternates[0];
+    const c = alt.interfaceClass;
+    rep.push(`  interface ${intf.interfaceNumber}: class 0x${hex(c, 2)} ${mf.CLASS_NAMES[c] || ""}` +
+      ` sub ${alt.interfaceSubclass} proto ${alt.interfaceProtocol}${mf.PROTECTED_CLASSES[c] ? " [protected]" : ""}${intf.claimed ? " [claimed]" : ""}`);
+  }
+}
+
+/** Open the device and claim what flashing needs, step by step. Returns {ok, findings, report}. */
+async function probe(dev) {
+  const rep = [], f = [];
+  describe(dev, rep);
+  if (dev.vendorId !== mf.VID) {
+    f.push(["bad", `“${dev.productName || "This device"}” isn't an Arturia device.`, "Choose “MiniFreak” or “Firmware Updater” in the list."]);
+    return { ok: false, findings: f, report: rep };
+  }
+  const dfu = mf.dfuInterfaceOf(dev), mode = mf.modeOf(dev);
+  rep.push(`mode: ${mode}${dfu ? `, DFU on interface ${dfu.number} (protocol ${dfu.protocol})` : ", no DFU interface"}`);
+  if (!dfu) {
+    f.push(["bad", `“${dev.productName || "This device"}” has no firmware-update (DFU) interface, so it can't be flashed from here.`,
+      "Make sure you picked the MiniFreak (not another Arturia product). If it is the MiniFreak, copy the USB report below and send it to the project."]);
+    return { ok: false, findings: f, report: rep };
+  }
+  const openedHere = !dev.opened;
+  const fail = async (stage, e, ctx) => {
+    rep.push(`${stage}${ctx?.n !== undefined ? " " + ctx.n : ""}: FAILED ${e.name}: ${e.message}`);
+    f.push(explain(stage, e, ctx));
+    if (openedHere) await dev.close().catch(() => {});
+    return { ok: false, findings: f, report: rep };
+  };
+  if (dev.opened) rep.push("open: already open");
+  else {
+    try { await dev.open(); rep.push("open: ok"); }
+    catch (e) { if (e.name !== "InvalidStateError") return fail("open", e); rep.push("open: already open"); }
+  }
+  if (!dev.configuration) {
+    try { await dev.selectConfiguration(1); rep.push("select configuration 1: ok"); } catch (e) { return fail("select configuration", e); }
+  }
+  // Chrome only sends interface-recipient requests to claimed interfaces. The bootloader's requests use
+  // wIndex 0, the reboot request uses the DFU interface: so claim every unprotected interface in the
+  // bootloader, and just the DFU interface in normal mode.
+  const wanted = mode === "bootloader"
+    ? dev.configuration.interfaces.filter(i => !mf.PROTECTED_CLASSES[(i.alternate ?? i.alternates[0]).interfaceClass]).map(i => i.interfaceNumber)
+    : [dfu.number];
+  for (const n of wanted) {
+    const intf = dev.configuration.interfaces.find(i => i.interfaceNumber === n);
+    if (intf.claimed) { rep.push(`claim ${n}: already claimed`); continue; }
+    const c = (intf.alternate ?? intf.alternates[0]).interfaceClass;
+    try { await dev.claimInterface(n); rep.push(`claim ${n}: ok`); }
+    catch (e) { return fail("claim", e, { n, cls: `class 0x${hex(c, 2)} ${mf.CLASS_NAMES[c] || ""}`.trim() }); }
+  }
+  f.push(["ok", mode === "bootloader" ? "USB access works: the MiniFreak is in its bootloader and ready to flash."
+                                      : "USB access works: the MiniFreak is connected in normal mode."]);
+  return { ok: true, findings: f, report: rep };
+}
+
+function envReport() {
+  return [`page: ${location.href}`, `browser: ${navigator.userAgent}`, `platform: ${OS || "?"}`,
+    `secure context: ${window.isSecureContext}  webusb: ${"usb" in navigator}  top frame: ${window.top === window.self}`];
+}
+
+async function openDevice(dev) {
+  const r = await probe(dev);
+  showFindings(r.findings, [...envReport(), ...r.report]);
+  if (!r.ok) { log(r.findings.map(x => x[1]).join(" ")); refresh(); return false; }
+  device = dev;
+  log(`connected: ${dev.productName || "MiniFreak"} (${mf.modeOf(dev)})`);
+  refresh();
+  return true;
+}
+
+async function pickDevice() {
+  try { return await navigator.usb.requestDevice(FILTER); }
+  catch (e) { showFindings([explain("request", e)], [...envReport(), `request device: ${e.name}: ${e.message}`]); return null; }
+}
+
+$("connectBtn").addEventListener("click", async () => {
+  const env = envFindings();
+  if (env.length) return showFindings(env, envReport());
+  const dev = await pickDevice();
+  if (dev) await openDevice(dev);
+});
+
+$("checkBtn").addEventListener("click", async () => {
+  const env = envFindings();
+  if (env.length) return showFindings(env, envReport());
+  if (device) {
+    const r = await probe(device);
+    return showFindings(r.findings, [...envReport(), ...r.report]);
+  }
+  const known = (await navigator.usb.getDevices()).filter(d => d.vendorId === mf.VID);
+  const dev = known[0] || await pickDevice();
+  if (dev) await openDevice(dev);
+});
+
+$("bootBtn").addEventListener("click", async () => {
+  if (!device) return;
+  log("asking the MiniFreak to reboot into its bootloader…");
+  awaitingBootloader = true;
+  await mf.enterBootloader(mf.webUsbTransport(device), mf.dfuInterfaceOf(device)?.number);
+  refresh("Waiting for the bootloader…");
+});
+
+let awaitingBootloader = false;
+{
+  const env = envFindings();
+  if (env.length) showFindings(env, envReport());
+}
+if ("usb" in navigator) {
+  navigator.usb.addEventListener("disconnect", e => {
+    if (e.device === device) {
+      device = null;
+      if (flashing) log("device disconnected");
+      refresh(awaitingBootloader ? "Rebooting…" : undefined);
+    }
+  });
+  navigator.usb.addEventListener("connect", async e => {
+    if (device || e.device.vendorId !== mf.VID) return;
+    // Permission carries over only if the bootloader reports the same identity.
+    if (await openDevice(e.device)) awaitingBootloader = false;
+  });
+  navigator.usb.getDevices().then(list => {
+    const d = list.find(x => x.vendorId === mf.VID);
+    if (d) openDevice(d);
+  });
+}
+
+function refresh(note) {
+  const buildable = !!pkg && !selectionProblems().length;
+  $("saveZip").disabled = !buildable;
+  $("flashHint").hidden = !!pkg;
+  const mode = device ? mf.modeOf(device) : null;
+  $("devDot").className = "dot" + (mode === "bootloader" ? " ok" : mode ? " warn" : "");
+  $("devText").textContent = note && !device ? note
+    : mode === "bootloader" ? "MiniFreak in bootloader: ready to flash"
+    : mode === "normal" ? "MiniFreak connected in normal mode: reboot it into the bootloader to flash"
+    : awaitingBootloader ? "Rebooting… if it doesn't reconnect on its own, click Connect and choose “Firmware Updater”"
+    : "No MiniFreak connected";
+  $("bootBtn").hidden = mode !== "normal";
+  $("connectBtn").hidden = !!device;
+  $("flashBtn").disabled = !(buildable && mode === "bootloader") || flashing;
+  $("bootBtn").disabled = flashing;
+}
+
+// ---------- flash
+$("flashBtn").addEventListener("click", async () => {
+  let out;
+  try { out = buildPackage(); } catch (e) { log(e.message); return; }
+  const names = chosenMods().map(m => m.name);
+  const what = names.length ? `firmware ${pkg.version} with ${names.join(", ")}` : `unmodified firmware ${pkg.version}`;
+  if (!confirm(`Flash ${what}?\n\nThis takes several minutes. Don't unplug the cable or switch the MiniFreak off.`)) return;
+
+  flashing = true; refresh();
+  $("progress").hidden = false;
+  let wake = null;
+  try { wake = await navigator.wakeLock?.request("screen"); } catch {}
+  const guard = e => { e.preventDefault(); e.returnValue = ""; };
+  window.addEventListener("beforeunload", guard);
+  const t0 = performance.now();
+  let last = 0;
+  try {
+    await mf.flashAll(mf.webUsbTransport(device), out.images, {
+      log,
+      onProgress(img, d, n, done, total) {
+        const now = performance.now();
+        if (d !== n && now - last < 120) return;
+        last = now;
+        $("imgLabel").textContent = `Image ${img.num} · ${img.role}`;
+        $("imgPct").textContent = `${Math.floor(100 * d / n)}%`;
+        $("imgBar").style.width = `${100 * d / n}%`;
+        const secs = (now - t0) / 1000, left = secs / done * (total - done);
+        $("totPct").textContent = `${Math.floor(100 * done / total)}% · about ${Math.ceil(left / 60)} min left`;
+        $("totBar").style.width = `${100 * done / total}%`;
+      },
+    });
+    log(`done in ${Math.round((performance.now() - t0) / 1000)} s. The MiniFreak is restarting.`);
+    $("totPct").textContent = "100% · done";
+  } catch (e) {
+    log(`FAILED: ${e.message}`);
+    log("Your MiniFreak is still recoverable: see Recovery below and flash the unmodified package.");
+  } finally {
+    flashing = false;
+    window.removeEventListener("beforeunload", guard);
+    wake?.release?.().catch(() => {});
+    refresh();
+  }
+});
+
+refresh();
+</script>
+</body>
+</html>

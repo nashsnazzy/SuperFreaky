@@ -1,0 +1,23 @@
+# Arturia firmware is proprietary: never commit it. Keep local copies in fw/.
+fw/**/*.bin
+fw/**/*.json
+fw/**/*.zip
+fw/**/*.mnf
+*.bin
+*.mnf
+
+# Build output
+*.payload.bin
+dist/
+build/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# Local tooling
+.claude/
+.DS_Store
